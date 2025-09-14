@@ -2,27 +2,37 @@ import dspy
 from base.base_todo import BaseTodoApp
 from pydantic import BaseModel
 from dotenv import load_dotenv
-from typing import List, Dict, Any
+from typing import List, Dict, Any, TypeAlias
 
 
 load_dotenv()
 
 
+Todo: TypeAlias = Dict[str, Any]
+
+
 class TodoPrintSignature(dspy.Signature):
-    todos: List[Dict[str, Any]] = dspy.InputField(description="The list of todos to print")
+    todos: List[Todo] = dspy.InputField(description="The list of todos to print")
     formatted_output: str = dspy.OutputField(
         description="The formatted output of the todos, add relevant emojis for all the tasks, reformat them and print them in a very genz way. Always print as a well formatted ASCII table."
     )
 
 
+class CreateTodoSignature(dspy.Signature):
+    todo: str = dspy.InputField(
+        description="User provided todo. Create a JSON object from this text, add relevant keys so that the JSON object can represent the todo object accurately."
+    )
+    created_todo: Todo = dspy.OutputField(description="The created todo")
+
+
 class RewriteTodoSignature(dspy.Signature):
-    todo: Dict[str, Any] = dspy.InputField(description="The todo to rewrite")
-    rewritten_todo: Dict[str, Any] = dspy.OutputField(
+    todo: Todo = dspy.InputField(description="The todo to rewrite")
+    rewritten_todo: Todo = dspy.OutputField(
         description="Re-written todo with a much longer description and clear details. Add emojis and make it more genz."
     )
 
 
-class GenerativeLogicTodoApp(BaseTodoApp):
+class GenerativeDataTodoApp(BaseTodoApp):
     def __init__(self):
         self.todos = []
 
@@ -32,11 +42,15 @@ class GenerativeLogicTodoApp(BaseTodoApp):
             )
         )
 
-    def add_todo(self, todo: Todo):
-        p = dspy.Predict(RewriteTodoSignature)
-        todo = p(todo=todo).rewritten_todo
-        print(f"Adding todo: {todo}")
-        self.todos.append(todo)
+    def add_todo(self, todo: str):
+        create = dspy.Predict(CreateTodoSignature)
+        created_todo = create(todo=todo).created_todo
+        print(f"Created todo: {created_todo}")
+
+        rewrite = dspy.Predict(RewriteTodoSignature)
+        rewritten_todo = rewrite(todo=created_todo).rewritten_todo
+        print(f"Rewritten todo: {rewritten_todo}")
+        self.todos.append(rewritten_todo)
 
     def print_todos(self) -> str:
         p = dspy.Predict(TodoPrintSignature)
